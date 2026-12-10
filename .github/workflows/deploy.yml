@@ -54,3 +54,8 @@ jobs:
       - name: Install on dev site
         run: |
           forge install --site huynpdev.atlassian.net -p jira -e development --non-interactive || forge install --upgrade --site huynpdev.atlassian.net -p jira -e development --non-interactive
+      - name: Deploy to production
+        run: forge deploy -e production --non-interactive
+      - name: Install production on site
+        run: |
+          forge install --site huynpdev.atlassian.net -p jira -e production --non-interactive || forge install --upgrade --site huynpdev.atlassian.net -p jira -e production --non-interactive
