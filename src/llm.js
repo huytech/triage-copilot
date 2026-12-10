@@ -20,7 +20,16 @@
 //     deterministic suggestion. The LLM never gets the final say.
 
 import { chat } from '@forge/llm';
-import { storage } from '@forge/storage';
+import { GlobalStorage, getStorageInstanceWithQuery } from '@forge/storage';
+import { __requestAtlassianAsApp, __getRuntime } from '@forge/api';
+
+// @forge/api v8 no longer exports `storage`, so rebuild the same KVS
+// instance the platform itself constructs internally: a GlobalStorage
+// adapter over the app's Atlassian request client, wrapped with the query
+// API. Same get/set behaviour as the old `storage` singleton.
+const storage = getStorageInstanceWithQuery(
+  new GlobalStorage(__requestAtlassianAsApp, () => __getRuntime().metrics)
+);
 import { PRIORITIES, adfToText } from './triage.js';
 
 const MODEL = 'claude-haiku-4-5';
