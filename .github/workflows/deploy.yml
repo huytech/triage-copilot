@@ -41,16 +41,16 @@ jobs:
           else
             echo "App already registered, skipping."
           fi
-      - name: Lint
-        run: forge lint
-      - name: Deploy
-        run: forge deploy --non-interactive
-      - name: Install on dev site
-        run: |
-          forge install --site huynpdev.atlassian.net --non-interactive || forge install --upgrade --site huynpdev.atlassian.net --non-interactive
       - name: Commit app ID back
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add manifest.yml
           git diff --cached --quiet || (git commit -m "chore: register Forge app ID [skip ci]" && git push)
+      - name: Lint
+        run: forge lint
+      - name: Deploy
+        run: forge deploy --non-interactive
+      - name: Install on dev site
+        run: |
+          forge install --site huynpdev.atlassian.net -p jira -e development --non-interactive || forge install --upgrade --site huynpdev.atlassian.net -p jira -e development --non-interactive

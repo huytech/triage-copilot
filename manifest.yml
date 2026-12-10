@@ -154,4 +154,4 @@ app:
       - triage
       - jira
       - assignee
-  id: '<your app id>'
+  id: cdf215f8-6c99-47af-82af-10474f4ba9a4
