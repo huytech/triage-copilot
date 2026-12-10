@@ -21,6 +21,8 @@ jobs:
       - run: npm test
       - name: Install Forge CLI
         run: npm install -g @forge/cli@16.1.0
+      - name: Configure Forge CLI
+        run: forge settings set usage-analytics false
       - name: Log in to Forge CLI
         run: echo "${{ secrets.FORGE_API_TOKEN }}" | forge login --email "${{ secrets.FORGE_EMAIL }}" --read-token --non-interactive
       - name: Lint
