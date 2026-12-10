@@ -27,10 +27,17 @@ jobs:
         run: echo "${{ secrets.FORGE_API_TOKEN }}" | forge login --email "${{ secrets.FORGE_EMAIL }}" --read-token --non-interactive
       - name: Create Developer Space (first run only)
         run: forge developer-spaces create huytech --non-interactive || echo "Developer Space may already exist, continuing."
+      - name: Get Developer Space ID
+        id: devspace
+        run: |
+          SPACE_JSON=$(forge developer-spaces list --json --non-interactive)
+          echo "$SPACE_JSON"
+          SPACE_ID=$(echo "$SPACE_JSON" | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const j=JSON.parse(d);const a=Array.isArray(j)?j:(j.spaces||j.developerSpaces||j.items||[]);const m=a.find(s=>s.name==='huytech')||a[0];console.log(m&&m.id||'')})")
+          echo "space_id=$SPACE_ID" >> "$GITHUB_OUTPUT"
       - name: Register Forge app (first run only)
         run: |
           if grep -q "'<your app id>'" manifest.yml; then
-            forge register triage-copilot --non-interactive
+            forge register triage-copilot --non-interactive -s "${{ steps.devspace.outputs.space_id }}"
           else
             echo "App already registered, skipping."
           fi
