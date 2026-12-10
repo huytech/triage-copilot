@@ -94,8 +94,18 @@ export async function getAssigneeCandidates(issue, labels = []) {
   const assignable = await jiraFetch(
     route`/rest/api/3/user/assignable/search?projectKey=${projectKey}&issueKey=${issue.key}&maxResults=50`,
   );
+  // Exclude the app's own account: the app user is assignable to issues,
+  // and with 0 open issues it would outrank every human and get suggested
+  // as the owner. The app is not a person.
+  let appAccountId = null;
+  try {
+    const self = await jiraFetch(route`/rest/api/3/myself`);
+    appAccountId = self?.accountId || null;
+  } catch (error) {
+    console.log(`Triage Copilot: could not read own account (${error.message}); continuing without the exclusion.`);
+  }
   const people = (assignable || [])
-    .filter((u) => u.active !== false)
+    .filter((u) => u.active !== false && u.accountId !== appAccountId)
     .slice(0, 12)
     .map((u) => ({ accountId: u.accountId, displayName: u.displayName, similarCount: 0, openCount: 0 }));
   if (people.length === 0) return { candidates: [], similarIssues: [] };
