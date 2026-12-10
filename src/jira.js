@@ -17,7 +17,11 @@ async function jiraFetch(url, options = {}) {
     const body = await response.text().catch(() => '');
     throw new Error(`Jira API ${response.status}: ${body.slice(0, 300)}`);
   }
-  return response.json();
+  // PUT update-issue returns 204 No Content: parsing an empty body as
+  // JSON throws "Unexpected end of JSON input" AFTER the change already
+  // landed server-side, so Apply looked failed while the fields changed.
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
 }
 
 export async function getIssue(issueKey) {
