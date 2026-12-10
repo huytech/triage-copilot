@@ -15,8 +15,8 @@ import ForgeReconciler, {
   Lozenge,
   TextArea,
   useProductContext,
-  invoke,
 } from '@forge/react';
+import { invoke } from '@forge/bridge';
 
 const PRIORITY_APPEARANCE = {
   Highest: 'removed',
