@@ -2,7 +2,12 @@
 // Thin by design: all triage logic lives in src/pipeline.js, shared with
 // the Rovo agent actions in src/index.js.
 
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
+// @forge/resolver is CommonJS: in Forge's webpack bundle the default
+// import resolves to the module namespace object, not the constructor,
+// so `new Resolver()` throws "out_namespaceObject is not a constructor"
+// at module load (see Forge logs). Take the real constructor explicitly.
+const Resolver = ResolverModule.default || ResolverModule;
 import { getIssue, getPriorities, updateIssue, addComment } from '../jira.js';
 import { runTriage } from '../pipeline.js';
 
