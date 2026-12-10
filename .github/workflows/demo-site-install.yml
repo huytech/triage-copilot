@@ -1,0 +1,32 @@
+name: Install on demo site (Rovo check)
+
+# Manual only: installs the production app onto the Atlassian demo site
+# (90 days, ships with Rovo + sample data) so the Rovo agent can be tested
+# end-to-end. The free dev site huynpdev.atlassian.net has no Rovo UI.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-demo-site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Forge CLI
+        run: npm install -g @forge/cli@16.1.0
+      - name: Configure Forge CLI
+        run: forge settings set usage-analytics false
+      - name: Log in to Forge CLI
+        run: echo "${{ secrets.FORGE_API_TOKEN }}" | forge login --email "${{ secrets.FORGE_EMAIL }}" --read-token --non-interactive
+      - name: Install production on demo site
+        run: forge install -d -p jira -e production --non-interactive || forge install --upgrade -d -p jira -e production --non-interactive
+      - name: List installations
+        run: forge install list
