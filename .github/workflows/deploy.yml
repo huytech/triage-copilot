@@ -25,8 +25,6 @@ jobs:
         run: forge settings set usage-analytics false
       - name: Log in to Forge CLI
         run: echo "${{ secrets.FORGE_API_TOKEN }}" | forge login --email "${{ secrets.FORGE_EMAIL }}" --read-token --non-interactive
-      - name: Lint
-        run: forge lint
       - name: Register Forge app (first run only)
         run: |
           if grep -q "'<your app id>'" manifest.yml; then
@@ -34,6 +32,8 @@ jobs:
           else
             echo "App already registered, skipping."
           fi
+      - name: Lint
+        run: forge lint
       - name: Deploy
         run: forge deploy --non-interactive
       - name: Install on dev site
