@@ -106,8 +106,8 @@ modules:
         projectKey:
           title: Project key
           type: string
-          required: true
-          description: The Jira project key, for example PROJ.
+          required: false
+          description: The Jira project key, for example PROJ. Leave empty to search all projects.
         maxResults:
           title: Maximum results
           type: string

@@ -31,9 +31,11 @@ in the issue and in team context first.
    `postComment` (true only if the user wants the draft posted as a
    comment). If the user edits the draft response, post the edited text.
 5. **Batch triage.** If the user asks to triage a whole project, call
-   `list-untriaged` with the project key first, then triage the returned
-   issues one by one, starting with the oldest. Summarize the batch at the
-   end: how many triaged, how many still need a human decision.
+   `list-untriaged` with the project key first (omit the key to search
+   every project when the user names none — never invent a key), then
+   triage the returned issues one by one, starting with the oldest.
+   Summarize the batch at the end: how many triaged, how many still need
+   a human decision.
 
 ## Rules
 

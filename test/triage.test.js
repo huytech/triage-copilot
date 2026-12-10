@@ -137,3 +137,27 @@ test('feature request triage stays low-key', () => {
   assert.equal(suggestion.priority, 'Low');
   assert.equal(suggestion.assignee, null);
 });
+
+test('textToAdf renders inline markdown as ADF marks, not literal markers', async () => {
+  const { textToAdf } = await import('../src/adf.js');
+  const doc = textToAdf("I've triaged this bug as **Medium** and tagged it `performance`.\n\nHi *there*.");
+  assert.equal(doc.type, 'doc');
+  assert.equal(doc.content.length, 3, 'blank line becomes an empty paragraph');
+  const [first, , third] = doc.content;
+  const bold = first.content.find((n) => n.text === 'Medium');
+  assert.deepEqual(bold.marks, [{ type: 'strong' }], 'bold renders as strong mark');
+  const code = first.content.find((n) => n.text === 'performance');
+  assert.deepEqual(code.marks, [{ type: 'code' }], 'code renders as code mark');
+  assert.ok(!first.content.some((n) => n.text.includes('**')), 'no literal ** markers left');
+  assert.ok(!first.content.some((n) => n.text.includes('`')), 'no literal backticks left');
+  const italic = third.content.find((n) => n.text === 'there');
+  assert.deepEqual(italic.marks, [{ type: 'em' }], 'italic renders as em mark');
+});
+
+test('textToAdf keeps plain text untouched', async () => {
+  const { textToAdf } = await import('../src/adf.js');
+  const doc = textToAdf('Hello world');
+  assert.deepEqual(doc.content, [
+    { type: 'paragraph', content: [{ type: 'text', text: 'Hello world' }] },
+  ]);
+});

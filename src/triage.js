@@ -130,6 +130,14 @@ export function rankAssignees(candidates) {
 }
 
 // ---------------------------------------------------------------------------
+// Inline markdown -> ADF. The draft first response uses **bold**, `code`
+// and *italic*; Jira comments are ADF, so a plain-text wrap would show the
+// markers literally (seen on the demo site: "**Medium**, `performance`").
+// Pure function, no Forge dependency, so it is unit-tested.
+// ---------------------------------------------------------------------------
+export { textToAdf } from './adf.js';
+
+// ---------------------------------------------------------------------------
 // Draft first response. Template-based, honest about being a suggestion,
 // and asks for the missing info that actually blocks a fix.
 // ---------------------------------------------------------------------------

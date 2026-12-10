@@ -3,6 +3,7 @@
 // its scopes allow: read:jira-work, write:jira-work, read:jira-user.
 
 import api, { route } from '@forge/api';
+import { textToAdf } from './adf.js';
 
 // NOTE: Forge's `route` tag rejects a pre-built path passed as one
 // interpolation (`route`${path}`` throws "Disallowing path manipulation
@@ -42,6 +43,7 @@ export async function searchIssues(jql, fields = ['summary', 'status', 'assignee
   });
   return (data.issues || []).map((issue) => ({
     key: issue.key,
+    projectKey: issue.fields?.project?.key || '',
     summary: issue.fields?.summary || '',
     status: issue.fields?.status?.name || '',
     assigneeAccountId: issue.fields?.assignee?.accountId || null,
@@ -57,19 +59,6 @@ export async function updateIssue(issueKey, fields) {
     method: 'PUT',
     body: JSON.stringify({ fields }),
   });
-}
-
-function textToAdf(text) {
-  return {
-    type: 'doc',
-    version: 1,
-    content: String(text)
-      .split(/\n/)
-      .map((line) => ({
-        type: 'paragraph',
-        content: line ? [{ type: 'text', text: line }] : [],
-      })),
-  };
 }
 
 export async function addComment(issueKey, text) {

@@ -46,16 +46,25 @@ export async function applyTriage(payload) {
 }
 
 export async function listUntriaged(payload) {
+  // projectKey is optional. When the user does not name a project, Rovo
+  // has no way to discover real project keys, so it used to invent them
+  // (SCRUM/KAN/TEST on the demo site — none exist — and the batch starter
+  // always came back empty). Search every project instead.
   const projectKey = String(payload.projectKey || '').trim().toUpperCase();
   const max = Math.min(Math.max(parseInt(payload.maxResults || '10', 10) || 10, 1), 50);
+  const projectClause = projectKey ? `project = ${projectKey} AND ` : '';
   const issues = await searchIssues(
-    `project = ${projectKey} AND assignee is EMPTY AND labels is EMPTY ORDER BY created DESC`,
-    ['summary', 'issuetype', 'created', 'reporter'],
+    `${projectClause}assignee is EMPTY AND labels is EMPTY ORDER BY created DESC`,
+    ['summary', 'issuetype', 'created', 'reporter', 'project'],
     max,
   );
-  if (issues.length === 0) return `No untriaged issues found in ${projectKey}.`;
+  if (issues.length === 0) {
+    return projectKey
+      ? `No untriaged issues found in ${projectKey}.`
+      : 'No untriaged issues found in any project.';
+  }
   return JSON.stringify(
-    issues.map((issue) => ({ key: issue.key, summary: issue.summary, created: issue.created })),
+    issues.map((issue) => ({ key: issue.key, project: issue.projectKey, summary: issue.summary, created: issue.created })),
     null,
     2,
   );
