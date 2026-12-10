@@ -20,7 +20,7 @@
 //     deterministic suggestion. The LLM never gets the final say.
 
 import { chat } from '@forge/llm';
-import { storage } from '@forge/api';
+import { storage } from '@forge/storage';
 import { PRIORITIES, adfToText } from './triage.js';
 
 const MODEL = 'claude-haiku-4-5';
