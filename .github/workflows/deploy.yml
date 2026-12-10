@@ -25,6 +25,8 @@ jobs:
         run: forge settings set usage-analytics false
       - name: Log in to Forge CLI
         run: echo "${{ secrets.FORGE_API_TOKEN }}" | forge login --email "${{ secrets.FORGE_EMAIL }}" --read-token --non-interactive
+      - name: Create Developer Space (first run only)
+        run: forge developer-spaces create huytech --non-interactive || echo "Developer Space may already exist, continuing."
       - name: Register Forge app (first run only)
         run: |
           if grep -q "'<your app id>'" manifest.yml; then
