@@ -26,6 +26,8 @@ jobs:
         run: forge settings set usage-analytics false
       - name: Log in to Forge CLI
         run: echo "${{ secrets.FORGE_API_TOKEN }}" | forge login --email "${{ secrets.FORGE_EMAIL }}" --read-token --non-interactive
+      - name: Provision demo site (first run only)
+        run: forge site provision --non-interactive || echo "Demo site may already exist, continuing."
       - name: Install production on demo site
         run: forge install -d -p jira -e production --non-interactive || forge install --upgrade -d -p jira -e production --non-interactive
       - name: List installations
