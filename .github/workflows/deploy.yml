@@ -37,7 +37,7 @@ jobs:
       - name: Register Forge app (first run only)
         run: |
           if grep -q "'<your app id>'" manifest.yml; then
-            forge register triage-copilot --non-interactive -s "${{ steps.devspace.outputs.space_id }}"
+            forge register triage-copilot --non-interactive -y -s "${{ steps.devspace.outputs.space_id }}"
           else
             echo "App already registered, skipping."
           fi
