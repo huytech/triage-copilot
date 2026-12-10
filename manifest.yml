@@ -1,0 +1,157 @@
+# Triage Copilot — Codegeist 2026
+# Category: Apps for Software Teams
+# Bonus: Best Agents - Rovo/Assignable agents (rovo:agent + rovo:skill)
+#
+# NOTE: `app.id` is a placeholder. After `forge login`, run `forge register`
+# to get a real app ID, then `forge deploy` and `forge install --demo-site`.
+
+modules:
+  jira:issuePanel:
+    - key: triage-copilot-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Triage Copilot
+      icon: resource:static;icons/triage.svg
+  rovo:agent:
+    - key: triage-copilot-agent
+      name: Triage Copilot
+      description: Triages Jira issues using team context — suggests priority, labels, assignee, and drafts a first response.
+      icon: resource:static;icons/triage.svg
+      prompt: resource:agent-resource;prompts/agent-prompt.txt
+      conversationStarters:
+        - Triage the newest untriaged issues in my project
+        - Triage PROJ-123 and explain your reasoning
+        - Who should handle this issue, and why?
+      actions:
+        - triage-issue
+        - apply-triage
+        - list-untriaged
+      skills:
+        - issue-triage
+      followUpPrompt: >
+        Suggest one useful follow-up: applying the triage suggestion, triaging
+        another issue, or showing similar past issues for comparison.
+  rovo:skill:
+    - key: issue-triage
+      source:
+        dir: skills/issue-triage
+      dependencies:
+        tools:
+          - triage-issue
+          - apply-triage
+          - list-untriaged
+  action:
+    - key: triage-issue
+      name: Triage a Jira issue
+      function: triage-issue-function
+      actionVerb: GET
+      description: >
+        Analyze a Jira issue and return a triage suggestion: priority, labels,
+        assignee, and a draft first response, with reasons grounded in the
+        issue and team context.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to triage, for example PROJ-123.
+    - key: apply-triage
+      name: Apply a triage suggestion
+      function: apply-triage-function
+      actionVerb: TRIGGER
+      description: >
+        Apply a triage suggestion to a Jira issue: set priority, labels and
+        assignee, and optionally post the draft first response as a comment.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to update, for example PROJ-123.
+        priority:
+          title: Priority
+          type: string
+          required: false
+          description: Priority name to set, for example High. Leave empty to keep the current priority.
+        labelsCsv:
+          title: Labels (comma-separated)
+          type: string
+          required: false
+          description: Comma-separated labels to set, for example bug,auth. Leave empty to keep current labels.
+        assigneeAccountId:
+          title: Assignee account ID
+          type: string
+          required: false
+          description: Atlassian account ID of the assignee. Leave empty to keep the current assignee.
+        commentText:
+          title: First-response comment
+          type: string
+          required: false
+          description: Text to post as the first response comment. Only posted when postComment is true.
+        postComment:
+          title: Post the first-response comment
+          type: boolean
+          required: false
+          description: Set to true to post commentText as a comment on the issue.
+    - key: list-untriaged
+      name: List untriaged issues
+      function: list-untriaged-function
+      actionVerb: GET
+      description: >
+        List the newest Jira issues in a project that still need triage:
+        no assignee and no labels yet.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PROJ.
+        maxResults:
+          title: Maximum results
+          type: string
+          required: false
+          description: Maximum number of issues to return, as a number in text form. Defaults to 10.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: triage-issue-function
+      handler: index.triageIssue
+    - key: apply-triage-function
+      handler: index.applyTriage
+    - key: list-untriaged-function
+      handler: index.listUntriaged
+  # Optional Forge LLM support (Haiku). Declared but OFF by default:
+  # the code only calls it when the USE_FORGE_LLM environment variable is
+  # set to "true". See src/llm.js for the daily cap. No LLM call = no charge.
+  llm:
+    - key: triage-llm
+      model:
+        - claude
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: static
+    path: static
+  - key: agent-resource
+    path: resource/agent
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  rovo:
+    tag: triage
+    description: Triage Jira issues with context-aware priority, labels and assignee suggestions.
+    keywords:
+      - triage
+      - jira
+      - assignee
+  id: '<your app id>'

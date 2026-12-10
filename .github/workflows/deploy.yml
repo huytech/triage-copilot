@@ -1,0 +1,45 @@
+name: Deploy Forge app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Install Forge CLI
+        run: npm install -g @forge/cli@16.1.0
+      - name: Log in to Forge CLI
+        run: echo "${{ secrets.FORGE_API_TOKEN }}" | forge login --email "${{ secrets.FORGE_EMAIL }}" --read-token --non-interactive
+      - name: Lint
+        run: forge lint
+      - name: Register Forge app (first run only)
+        run: |
+          if grep -q "'<your app id>'" manifest.yml; then
+            forge register triage-copilot --non-interactive
+          else
+            echo "App already registered, skipping."
+          fi
+      - name: Deploy
+        run: forge deploy --non-interactive
+      - name: Install on dev site
+        run: |
+          forge install --site huynpdev.atlassian.net --non-interactive || forge install --upgrade --site huynpdev.atlassian.net --non-interactive
+      - name: Commit app ID back
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add manifest.yml
+          git diff --cached --quiet || (git commit -m "chore: register Forge app ID [skip ci]" && git push)

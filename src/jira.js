@@ -1,0 +1,137 @@
+// Triage Copilot — Jira REST helpers (Forge `asApp` identity).
+// All calls run as the installed app, so the app only ever sees the data
+// its scopes allow: read:jira-work, write:jira-work, read:jira-user.
+
+import api, { route } from '@forge/api';
+
+async function jiraFetch(path, options = {}) {
+  const response = await api.asApp().requestJira(route`${path}`, {
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    ...options,
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw new Error(`Jira API ${response.status} on ${path}: ${body.slice(0, 300)}`);
+  }
+  return response.json();
+}
+
+export async function getIssue(issueKey) {
+  const fields = [
+    'summary', 'description', 'issuetype', 'priority', 'labels',
+    'components', 'reporter', 'assignee', 'status', 'created', 'project',
+  ].join(',');
+  return jiraFetch(`/rest/api/3/issue/${issueKey}?fields=${fields}`);
+}
+
+export async function getPriorities() {
+  const data = await jiraFetch('/rest/api/3/priority');
+  return data.map((p) => ({ id: p.id, name: p.name }));
+}
+
+export async function searchIssues(jql, fields = ['summary', 'status', 'assignee', 'labels'], maxResults = 10) {
+  const data = await jiraFetch('/rest/api/3/search/jql', {
+    method: 'POST',
+    body: JSON.stringify({ jql, fields, maxResults }),
+  });
+  return (data.issues || []).map((issue) => ({
+    key: issue.key,
+    summary: issue.fields?.summary || '',
+    status: issue.fields?.status?.name || '',
+    assigneeAccountId: issue.fields?.assignee?.accountId || null,
+    assigneeName: issue.fields?.assignee?.displayName || null,
+    labels: issue.fields?.labels || [],
+    created: issue.fields?.created || '',
+    reporter: issue.fields?.reporter?.displayName || '',
+  }));
+}
+
+export async function updateIssue(issueKey, fields) {
+  await jiraFetch(`/rest/api/3/issue/${issueKey}`, {
+    method: 'PUT',
+    body: JSON.stringify({ fields }),
+  });
+}
+
+function textToAdf(text) {
+  return {
+    type: 'doc',
+    version: 1,
+    content: String(text)
+      .split(/\n/)
+      .map((line) => ({
+        type: 'paragraph',
+        content: line ? [{ type: 'text', text: line }] : [],
+      })),
+  };
+}
+
+export async function addComment(issueKey, text) {
+  await jiraFetch(`/rest/api/3/issue/${issueKey}/comment`, {
+    method: 'POST',
+    body: JSON.stringify({ body: textToAdf(text) }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Team context for one issue: who can take it, who has done similar work,
+// and who is currently loaded. Two JQL calls, both bounded.
+// Returns { candidates, similarIssues }.
+//   candidates: [{ accountId, displayName, similarCount, openCount }]
+//   similarIssues: [{ key, summary, status }] (newest first, max 5)
+// ---------------------------------------------------------------------------
+export async function getAssigneeCandidates(issue, labels = []) {
+  const fields = issue.fields || {};
+  const projectKey = fields.project?.key;
+  if (!projectKey) return { candidates: [], similarIssues: [] };
+
+  const assignable = await jiraFetch(
+    `/rest/api/3/user/assignable/search?projectKey=${projectKey}&issueKey=${issue.key}&maxResults=50`,
+  );
+  const people = (assignable || [])
+    .filter((u) => u.active !== false)
+    .slice(0, 12)
+    .map((u) => ({ accountId: u.accountId, displayName: u.displayName, similarCount: 0, openCount: 0 }));
+  if (people.length === 0) return { candidates: [], similarIssues: [] };
+
+  // 1) Current load: one JQL for all candidates, counted client-side.
+  try {
+    const ids = people.map((p) => p.accountId).join(',');
+    const open = await searchIssues(
+      `project = ${projectKey} AND assignee in (${ids}) AND resolution = Unresolved`,
+      ['assignee'],
+      100,
+    );
+    for (const row of open) {
+      const person = people.find((p) => p.accountId === row.assigneeAccountId);
+      if (person) person.openCount += 1;
+    }
+  } catch (error) {
+    console.log(`Triage Copilot: open-load lookup failed (${error.message}); continuing without load data.`);
+  }
+
+  // 2) Similar past work: same labels (or components) already resolved.
+  let similarIssues = [];
+  const labelList = (labels || []).filter((l) => /^[a-z0-9][a-z0-9-]*$/.test(l));
+  const components = (fields.components || []).map((c) => c.name).filter(Boolean);
+  try {
+    let jql = null;
+    if (labelList.length > 0) {
+      jql = `project = ${projectKey} AND labels in (${labelList.join(',')}) AND resolution != Unresolved ORDER BY updated DESC`;
+    } else if (components.length > 0) {
+      const quoted = components.map((c) => `"${c.replace(/"/g, '')}"`).join(',');
+      jql = `project = ${projectKey} AND component in (${quoted}) AND resolution != Unresolved ORDER BY updated DESC`;
+    }
+    if (jql) {
+      similarIssues = await searchIssues(jql, ['summary', 'status', 'assignee', 'labels'], 20);
+      for (const row of similarIssues) {
+        const person = people.find((p) => p.accountId === row.assigneeAccountId);
+        if (person) person.similarCount += 1;
+      }
+    }
+  } catch (error) {
+    console.log(`Triage Copilot: similar-work lookup failed (${error.message}); continuing without it.`);
+  }
+
+  return { candidates: people, similarIssues: similarIssues.slice(0, 5) };
+}
