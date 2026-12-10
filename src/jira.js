@@ -4,33 +4,35 @@
 
 import api, { route } from '@forge/api';
 
-async function jiraFetch(path, options = {}) {
-  const response = await api.asApp().requestJira(route`${path}`, {
+// NOTE: Forge's `route` tag rejects a pre-built path passed as one
+// interpolation (`route`${path}`` throws "Disallowing path manipulation
+// attempt"). Every call site below passes a literal route template and
+// interpolates only single values (issue key, project key, ...).
+async function jiraFetch(url, options = {}) {
+  const response = await api.asApp().requestJira(url, {
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     ...options,
   });
   if (!response.ok) {
     const body = await response.text().catch(() => '');
-    throw new Error(`Jira API ${response.status} on ${path}: ${body.slice(0, 300)}`);
+    throw new Error(`Jira API ${response.status}: ${body.slice(0, 300)}`);
   }
   return response.json();
 }
 
 export async function getIssue(issueKey) {
-  const fields = [
-    'summary', 'description', 'issuetype', 'priority', 'labels',
-    'components', 'reporter', 'assignee', 'status', 'created', 'project',
-  ].join(',');
-  return jiraFetch(`/rest/api/3/issue/${issueKey}?fields=${fields}`);
+  return jiraFetch(
+    route`/rest/api/3/issue/${issueKey}?fields=summary,description,issuetype,priority,labels,components,reporter,assignee,status,created,project`,
+  );
 }
 
 export async function getPriorities() {
-  const data = await jiraFetch('/rest/api/3/priority');
+  const data = await jiraFetch(route`/rest/api/3/priority`);
   return data.map((p) => ({ id: p.id, name: p.name }));
 }
 
 export async function searchIssues(jql, fields = ['summary', 'status', 'assignee', 'labels'], maxResults = 10) {
-  const data = await jiraFetch('/rest/api/3/search/jql', {
+  const data = await jiraFetch(route`/rest/api/3/search/jql`, {
     method: 'POST',
     body: JSON.stringify({ jql, fields, maxResults }),
   });
@@ -47,7 +49,7 @@ export async function searchIssues(jql, fields = ['summary', 'status', 'assignee
 }
 
 export async function updateIssue(issueKey, fields) {
-  await jiraFetch(`/rest/api/3/issue/${issueKey}`, {
+  await jiraFetch(route`/rest/api/3/issue/${issueKey}`, {
     method: 'PUT',
     body: JSON.stringify({ fields }),
   });
@@ -67,7 +69,7 @@ function textToAdf(text) {
 }
 
 export async function addComment(issueKey, text) {
-  await jiraFetch(`/rest/api/3/issue/${issueKey}/comment`, {
+  await jiraFetch(route`/rest/api/3/issue/${issueKey}/comment`, {
     method: 'POST',
     body: JSON.stringify({ body: textToAdf(text) }),
   });
@@ -86,7 +88,7 @@ export async function getAssigneeCandidates(issue, labels = []) {
   if (!projectKey) return { candidates: [], similarIssues: [] };
 
   const assignable = await jiraFetch(
-    `/rest/api/3/user/assignable/search?projectKey=${projectKey}&issueKey=${issue.key}&maxResults=50`,
+    route`/rest/api/3/user/assignable/search?projectKey=${projectKey}&issueKey=${issue.key}&maxResults=50`,
   );
   const people = (assignable || [])
     .filter((u) => u.active !== false)
