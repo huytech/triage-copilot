@@ -4,6 +4,16 @@
 // (seen on the demo site: "**Medium**, `performance`").
 // Pure functions, no Forge dependency, so they are unit-tested.
 
+// Inverse of textToAdf's inline handling, for surfaces that show text
+// literally (Rovo chat / its confirmation card): **bold**, `code` and
+// *italic* markers would otherwise appear as raw characters.
+export function stripInlineMarkdown(text) {
+  return String(text ?? '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1');
+}
+
 export function textToAdf(text) {
   const inline = (line) => {
     const nodes = [];

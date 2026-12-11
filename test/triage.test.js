@@ -161,3 +161,11 @@ test('textToAdf keeps plain text untouched', async () => {
     { type: 'paragraph', content: [{ type: 'text', text: 'Hello world' }] },
   ]);
 });
+
+test('stripInlineMarkdown removes markers for plain-text surfaces', async () => {
+  const { stripInlineMarkdown } = await import('../src/adf.js');
+  assert.equal(
+    stripInlineMarkdown("triaged as **Medium**, tagged `performance`, hi *there*"),
+    'triaged as Medium, tagged performance, hi there',
+  );
+});
