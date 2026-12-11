@@ -1,0 +1,44 @@
+name: Install on Bugcrowd test instance
+
+# Manual only: installs the production app onto the Bugcrowd test instance
+# (bugbounty-test-orqevian.atlassian.net) so the Forge/Rovo tests from
+# ~/workspace/bug-hunting/atlassian-test-plan.md (R-03, F-03, F-04, F-05)
+# can run against the app on that instance.
+#
+# NOTE: `forge install --site` needs the Forge account (FORGE_EMAIL) to be
+# a site admin of the target site. If the run fails with a permission
+# error, install via the signed distribution installation link instead,
+# opened in a browser signed in as the test instance's site admin
+# (orqevian@bugcrowdninja.com). Do NOT change the production/demo install
+# behavior in deploy.yml / demo-site-install.yml.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-test-instance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Install Forge CLI
+        run: npm install -g @forge/cli@16.1.0
+      - name: Configure Forge CLI
+        run: forge settings set usage-analytics false
+      - name: Log in to Forge CLI
+        run: echo "${{ secrets.FORGE_API_TOKEN }}" | forge login --email "${{ secrets.FORGE_EMAIL }}" --read-token --non-interactive
+      - name: Deploy to production
+        run: forge deploy -e production --non-interactive
+      - name: Install production on test instance
+        run: |
+          forge install --site bugbounty-test-orqevian.atlassian.net -p jira -e production --non-interactive || forge install --upgrade --site bugbounty-test-orqevian.atlassian.net -p jira -e production --non-interactive
+      - name: List installations
+        run: forge install list
