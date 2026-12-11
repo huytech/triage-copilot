@@ -6,12 +6,19 @@
 import { handler } from './resolvers/index.js';
 import { runTriage } from './pipeline.js';
 import { getPriorities, updateIssue, addComment, searchIssues } from './jira.js';
+import { stripInlineMarkdown } from './adf.js';
 
 export { handler };
 
 export async function triageIssue(payload) {
   const suggestion = await runTriage(payload.issueKey);
-  return JSON.stringify(suggestion, null, 2);
+  // Rovo chat shows the draft literally, markdown markers included;
+  // hand the agent a plain-text draft. The panel keeps the formatted one.
+  return JSON.stringify(
+    { ...suggestion, draftResponse: stripInlineMarkdown(suggestion.draftResponse) },
+    null,
+    2,
+  );
 }
 
 export async function applyTriage(payload) {
